@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0d0d0d" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>PlayDesi</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d0d0d;
+      --surface: #1a1a1a;
+      --accent: #e50914;
+      --text: #f0f0f0;
+      --muted: #888;
+      --radius: 10px;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      min-height: 100dvh;
+      padding-bottom: calc(16px + var(--safe-bottom));
+    }
+
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: var(--bg);
+      padding: calc(var(--safe-top) + 12px) 16px 12px;
+      border-bottom: 1px solid #222;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header h1 {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--accent);
+      flex: 1;
+    }
+    .url-bar {
+      display: flex;
+      gap: 8px;
+      flex: 2;
+    }
+    .url-bar input {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid #333;
+      border-radius: var(--radius);
+      color: var(--text);
+      padding: 8px 12px;
+      font-size: 14px;
+      outline: none;
+    }
+    .url-bar input:focus { border-color: var(--accent); }
+    .url-bar button, .btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius);
+      padding: 8px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .btn-ghost {
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    /* Breadcrumb */
+    #breadcrumb {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      font-size: 13px;
+      color: var(--muted);
+      border-bottom: 1px solid #1e1e1e;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+    #breadcrumb span { color: var(--text); font-weight: 500; }
+    #breadcrumb .crumb-link {
+      color: var(--accent);
+      cursor: pointer;
+      text-decoration: underline;
+    }
+
+    /* Content area */
+    #content {
+      padding: 12px 16px;
+    }
+
+    /* Spinner */
+    .spinner {
+      display: flex;
+      justify-content: center;
+      padding: 60px 0;
+    }
+    .spinner::after {
+      content: "";
+      width: 40px;
+      height: 40px;
+      border: 4px solid #333;
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Error banner */
+    .error-banner {
+      background: #2a0a0a;
+      border: 1px solid #5a1a1a;
+      border-radius: var(--radius);
+      padding: 16px;
+      margin: 16px 0;
+      font-size: 14px;
+      color: #ff8080;
+      line-height: 1.5;
+    }
+
+    /* Card grid */
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 14px;
+    }
+    @media (max-width: 400px) {
+      .card-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      overflow: hidden;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 0.15s, box-shadow 0.15s;
+      active: { transform: scale(0.97); }
+    }
+    .card:active { transform: scale(0.97); }
+    .card img {
+      width: 100%;
+      aspect-ratio: 16/9;
+      object-fit: cover;
+      background: #222;
+    }
+    .card-placeholder {
+      width: 100%;
+      aspect-ratio: 16/9;
+      background: linear-gradient(135deg, #222, #2a2a2a);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+    }
+    .card-title {
+      padding: 8px 10px;
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 1.4;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* Episode list */
+    .ep-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .ep-item {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .ep-item:active { background: #252525; }
+    .ep-play-icon {
+      width: 36px;
+      height: 36px;
+      background: var(--accent);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 14px;
+    }
+    .ep-title { font-size: 15px; line-height: 1.4; }
+
+    /* Empty state */
+    .empty {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--muted);
+    }
+    .empty p { margin-top: 12px; font-size: 14px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>PlayDesi</h1>
+  <div class="url-bar">
+    <input id="urlInput" type="url" placeholder="playdesi.info/…" value="https://playdesi.info/" inputmode="url" />
+    <button onclick="loadShows()">Go</button>
+  </div>
+</header>
+
+<div id="breadcrumb" style="display:none;"></div>
+
+<div id="content">
+  <div class="empty">
+    <div style="font-size:48px;">📺</div>
+    <p>Enter a PlayDesi URL above and tap Go<br>to browse shows and episodes.</p>
+  </div>
+</div>
+
+<script>
+  // State
+  let currentShows = [];
+  let currentEpisodes = [];
+  let currentShowTitle = "";
+  let currentShowUrl = "";
+
+  // ---- Show listing ----
+  async function loadShows() {
+    const url = document.getElementById("urlInput").value.trim();
+    if (!url) return;
+    showSpinner();
+    hideBreadcrumb();
+    try {
+      const res = await fetch("/api/shows?url=" + encodeURIComponent(url));
+      const data = await res.json();
+      currentShows = data.shows || [];
+      renderShows();
+    } catch (e) {
+      showError("Failed to load shows: " + e.message);
+    }
+  }
+
+  function renderShows() {
+    const el = document.getElementById("content");
+    if (!currentShows.length) {
+      el.innerHTML = `<div class="empty"><div style="font-size:48px;">😕</div><p>No shows found. Try a different URL.</p></div>`;
+      return;
+    }
+    const cards = currentShows.map((s, i) => {
+      const img = s.thumbnail
+        ? `<img src="${esc(s.thumbnail)}" loading="lazy" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">`
+        : "";
+      return `<div class="card" onclick="loadEpisodes(${i})">
+        ${img}
+        <div class="card-placeholder" ${s.thumbnail ? 'style="display:none"' : ""}>🎬</div>
+        <div class="card-title">${esc(s.title)}</div>
+      </div>`;
+    }).join("");
+    el.innerHTML = `<div class="card-grid">${cards}</div>`;
+  }
+
+  // ---- Episode listing ----
+  async function loadEpisodes(showIdx) {
+    const show = currentShows[showIdx];
+    currentShowTitle = show.title;
+    currentShowUrl = show.url;
+    showSpinner();
+    showBreadcrumb();
+    try {
+      const res = await fetch("/api/episodes?url=" + encodeURIComponent(show.url));
+      const data = await res.json();
+      currentEpisodes = data.episodes || [];
+      renderEpisodes();
+    } catch (e) {
+      showError("Failed to load episodes: " + e.message);
+    }
+  }
+
+  function renderEpisodes() {
+    const el = document.getElementById("content");
+    if (!currentEpisodes.length) {
+      // Might be a single-episode/movie page — offer to play it directly
+      el.innerHTML = `
+        <div class="empty">
+          <div style="font-size:48px;">🎥</div>
+          <p>No episode list found.<br>Try playing this page directly:</p>
+          <br>
+          <button class="btn" onclick="playDirect('${esc(currentShowUrl)}')">▶ Play</button>
+        </div>`;
+      return;
+    }
+    const items = currentEpisodes.map((ep, i) =>
+      `<div class="ep-item" onclick="playEpisode(${i})">
+        <div class="ep-play-icon">▶</div>
+        <div class="ep-title">${esc(ep.title)}</div>
+      </div>`
+    ).join("");
+    el.innerHTML = `<div class="ep-list">${items}</div>`;
+  }
+
+  // ---- Play ----
+  function playEpisode(epIdx) {
+    const url = currentEpisodes[epIdx].url;
+    window.location.href = "/player?url=" + encodeURIComponent(url);
+  }
+
+  function playDirect(url) {
+    window.location.href = "/player?url=" + encodeURIComponent(url);
+  }
+
+  // ---- UI helpers ----
+  function showSpinner() {
+    document.getElementById("content").innerHTML = '<div class="spinner"></div>';
+  }
+
+  function showError(msg) {
+    document.getElementById("content").innerHTML =
+      `<div class="error-banner">${esc(msg)}</div>`;
+  }
+
+  function showBreadcrumb() {
+    const bc = document.getElementById("breadcrumb");
+    bc.style.display = "flex";
+    bc.innerHTML =
+      `<span class="crumb-link" onclick="backToShows()">← Shows</span>
+       <span>›</span>
+       <span>${esc(currentShowTitle)}</span>`;
+  }
+
+  function hideBreadcrumb() {
+    document.getElementById("breadcrumb").style.display = "none";
+  }
+
+  function backToShows() {
+    hideBreadcrumb();
+    renderShows();
+  }
+
+  function esc(s) {
+    return String(s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  // Register service worker
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }
+
+  // Auto-load on start
+  loadShows();
+</script>
+</body>
+</html>
