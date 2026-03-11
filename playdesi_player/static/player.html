@@ -8,8 +8,8 @@
   <meta name="theme-color" content="#000000" />
   <title>Player — PlayDesi</title>
 
-  <!-- HLS.js for m3u8 playback (Safari on iOS supports native HLS, but this is a safety net) -->
-  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest/dist/hls.min.js"></script>
+  <!-- HLS.js pinned version for m3u8 playback -->
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.8/dist/hls.min.js"></script>
 
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -17,9 +17,11 @@
     :root {
       --bg: #000;
       --surface: #111;
+      --surface2: #1c1c1c;
       --accent: #e50914;
       --text: #f0f0f0;
       --muted: #888;
+      --radius: 10px;
       --safe-top: env(safe-area-inset-top, 0px);
       --safe-bottom: env(safe-area-inset-bottom, 0px);
       --safe-left: env(safe-area-inset-left, 0px);
@@ -34,15 +36,26 @@
       overflow: hidden;
     }
 
-    /* Full-screen video container */
+    /* ---- Layout ---- */
+    #app {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+    }
+
+    /* ---- Video area ---- */
     #player-wrap {
       position: relative;
-      width: 100vw;
-      height: 100dvh;
+      width: 100%;
       background: #000;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      flex-shrink: 0;
+      /* Landscape: take full height; portrait: 56.25% aspect ratio */
+      aspect-ratio: 16/9;
+      max-height: 56vw; /* portrait cap */
+    }
+    @media (orientation: landscape) {
+      #player-wrap { aspect-ratio: unset; flex: 1; max-height: unset; }
+      #bottom-panel { display: none; }
     }
 
     video {
@@ -50,9 +63,10 @@
       height: 100%;
       object-fit: contain;
       background: #000;
+      display: block;
     }
 
-    /* Overlay controls (shown on tap) */
+    /* ---- Tap overlay controls ---- */
     #overlay {
       position: absolute;
       inset: 0;
@@ -60,48 +74,41 @@
       flex-direction: column;
       justify-content: space-between;
       padding:
-        calc(var(--safe-top) + 8px)
-        calc(var(--safe-right) + 16px)
-        calc(var(--safe-bottom) + 12px)
-        calc(var(--safe-left) + 16px);
+        calc(var(--safe-top) + 6px)
+        calc(var(--safe-right) + 14px)
+        10px
+        calc(var(--safe-left) + 14px);
       background: linear-gradient(
         to bottom,
-        rgba(0,0,0,0.7) 0%,
-        rgba(0,0,0,0) 30%,
-        rgba(0,0,0,0) 65%,
-        rgba(0,0,0,0.75) 100%
+        rgba(0,0,0,0.72) 0%,
+        rgba(0,0,0,0) 28%,
+        rgba(0,0,0,0) 62%,
+        rgba(0,0,0,0.78) 100%
       );
       opacity: 0;
-      transition: opacity 0.25s;
+      transition: opacity 0.22s;
       pointer-events: none;
     }
-    #overlay.visible {
-      opacity: 1;
-      pointer-events: all;
-    }
+    #overlay.visible { opacity: 1; pointer-events: all; }
 
-    /* Top row */
     .ctrl-top {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
     }
     .back-btn {
-      background: rgba(0,0,0,0.5);
+      background: rgba(0,0,0,0.45);
       border: none;
       color: #fff;
       font-size: 22px;
-      width: 44px;
-      height: 44px;
+      width: 42px; height: 42px;
       border-radius: 50%;
       cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      display: flex; align-items: center; justify-content: center;
       -webkit-tap-highlight-color: transparent;
     }
     #titleText {
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 600;
       flex: 1;
       overflow: hidden;
@@ -110,60 +117,52 @@
       text-shadow: 0 1px 3px rgba(0,0,0,0.8);
     }
 
-    /* Center play button */
     .ctrl-center {
       display: flex;
       justify-content: center;
       align-items: center;
-      gap: 32px;
+      gap: 28px;
     }
     .play-btn {
       background: rgba(255,255,255,0.15);
       border: 2px solid rgba(255,255,255,0.4);
       color: #fff;
-      font-size: 28px;
-      width: 64px;
-      height: 64px;
+      font-size: 26px;
+      width: 60px; height: 60px;
       border-radius: 50%;
       cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      display: flex; align-items: center; justify-content: center;
       -webkit-tap-highlight-color: transparent;
       backdrop-filter: blur(4px);
     }
     .seek-btn {
       background: transparent;
       border: none;
-      color: rgba(255,255,255,0.8);
-      font-size: 14px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 4px;
+      color: rgba(255,255,255,0.85);
+      font-size: 12px;
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
       cursor: pointer;
       -webkit-tap-highlight-color: transparent;
     }
-    .seek-btn svg { width: 28px; height: 28px; }
+    .seek-btn svg { width: 26px; height: 26px; }
 
-    /* Bottom row */
     .ctrl-bottom {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 6px;
     }
     .progress-wrap {
-      position: relative;
-      height: 20px;
+      height: 22px;
       display: flex;
       align-items: center;
       cursor: pointer;
       -webkit-tap-highlight-color: transparent;
+      touch-action: none;
     }
     .progress-bg {
       width: 100%;
       height: 4px;
-      background: rgba(255,255,255,0.25);
+      background: rgba(255,255,255,0.22);
       border-radius: 2px;
       overflow: hidden;
     }
@@ -171,25 +170,25 @@
       height: 100%;
       background: var(--accent);
       width: 0%;
-      transition: width 0.3s linear;
     }
     .time-row {
       display: flex;
       justify-content: space-between;
       font-size: 12px;
       color: rgba(255,255,255,0.7);
+      align-items: center;
     }
     .fullscreen-btn {
       background: transparent;
       border: none;
       color: rgba(255,255,255,0.8);
-      font-size: 20px;
+      font-size: 18px;
       cursor: pointer;
       -webkit-tap-highlight-color: transparent;
-      padding: 4px;
+      padding: 4px 6px;
     }
 
-    /* Loading / error states */
+    /* ---- Status overlay (loading / error) ---- */
     #statusOverlay {
       position: absolute;
       inset: 0;
@@ -197,145 +196,204 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      background: rgba(0,0,0,0.85);
-      gap: 20px;
-      padding: 32px;
+      background: rgba(0,0,0,0.88);
+      gap: 16px;
+      padding: 24px;
     }
     .spinner {
-      width: 48px;
-      height: 48px;
+      width: 44px; height: 44px;
       border: 4px solid #333;
       border-top-color: var(--accent);
       border-radius: 50%;
       animation: spin 0.8s linear infinite;
     }
     @keyframes spin { to { transform: rotate(360deg); } }
-    #statusMsg {
-      font-size: 16px;
-      color: var(--muted);
-      text-align: center;
-      line-height: 1.5;
-      max-width: 280px;
-    }
-    #errorDetails {
-      font-size: 13px;
-      color: #ff8080;
-      text-align: center;
-      max-width: 320px;
-      line-height: 1.5;
-    }
-    .retry-btn {
-      background: var(--accent);
-      color: #fff;
+    #statusMsg { font-size: 15px; color: var(--muted); text-align: center; line-height: 1.5; }
+    #errorDetails { font-size: 13px; color: #ff8080; text-align: center; max-width: 300px; line-height: 1.5; display: none; }
+    .action-btn {
       border: none;
       border-radius: 8px;
-      padding: 12px 24px;
-      font-size: 15px;
+      padding: 11px 22px;
+      font-size: 14px;
       font-weight: 600;
       cursor: pointer;
       display: none;
     }
-    .home-btn {
-      background: #222;
+    #retryBtn { background: var(--accent); color: #fff; }
+    #homeBtn  { background: #222; color: var(--text); }
+
+    /* ---- Bottom panel (portrait only): server list ---- */
+    #bottom-panel {
+      flex: 1;
+      overflow-y: auto;
+      background: var(--surface);
+      padding: 14px 16px calc(14px + var(--safe-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    #panel-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding-bottom: 4px;
+    }
+    #ep-label {
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.35;
+    }
+
+    /* Server buttons */
+    #server-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .srv-btn {
+      background: var(--surface2);
+      border: 2px solid transparent;
       color: var(--text);
-      border: none;
       border-radius: 8px;
-      padding: 12px 24px;
-      font-size: 15px;
+      padding: 9px 16px;
+      font-size: 13px;
+      font-weight: 600;
       cursor: pointer;
-      display: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .srv-btn.active {
+      border-color: var(--accent);
+      background: #2a0808;
+    }
+    .srv-btn.error {
+      opacity: 0.45;
+      text-decoration: line-through;
+    }
+    .srv-loading {
+      font-size: 13px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .srv-spinner {
+      width: 16px; height: 16px;
+      border: 2px solid #444;
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
     }
   </style>
 </head>
 <body>
 
-<div id="player-wrap">
-  <video
-    id="video"
-    playsinline
-    webkit-playsinline
-    controls
-    preload="auto"
-    poster=""
-  ></video>
+<div id="app">
+  <div id="player-wrap">
+    <video
+      id="video"
+      playsinline
+      webkit-playsinline
+      preload="auto"
+    ></video>
 
-  <!-- Tap overlay controls -->
-  <div id="overlay">
-    <div class="ctrl-top">
-      <button class="back-btn" onclick="goBack()" aria-label="Back">‹</button>
-      <div id="titleText"></div>
-    </div>
+    <!-- Tap overlay controls -->
+    <div id="overlay">
+      <div class="ctrl-top">
+        <button class="back-btn" onclick="goBack()" aria-label="Back">‹</button>
+        <div id="titleText"></div>
+      </div>
 
-    <div class="ctrl-center">
-      <button class="seek-btn" onclick="seek(-10)" aria-label="Back 10s">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M1 4v6h6"/><path d="M3.51 15a9 9 0 1 0 .49-3.48"/>
-        </svg>
-        10
-      </button>
-      <button class="play-btn" id="playBtn" onclick="togglePlay()" aria-label="Play/Pause">▶</button>
-      <button class="seek-btn" onclick="seek(10)" aria-label="Forward 10s">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-.49-3.48"/>
-        </svg>
-        10
-      </button>
-    </div>
+      <div class="ctrl-center">
+        <button class="seek-btn" onclick="seek(-10)" aria-label="Back 10s">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M1 4v6h6"/><path d="M3.51 15a9 9 0 1 0 .49-3.48"/>
+          </svg>
+          10
+        </button>
+        <button class="play-btn" id="playBtn" onclick="togglePlay()" aria-label="Play/Pause">▶</button>
+        <button class="seek-btn" onclick="seek(10)" aria-label="Forward 10s">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-.49-3.48"/>
+          </svg>
+          10
+        </button>
+      </div>
 
-    <div class="ctrl-bottom">
-      <div class="progress-wrap" id="progressWrap">
-        <div class="progress-bg">
-          <div class="progress-fill" id="progressFill"></div>
+      <div class="ctrl-bottom">
+        <div class="progress-wrap" id="progressWrap">
+          <div class="progress-bg">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+        </div>
+        <div class="time-row">
+          <span id="currentTime">0:00</span>
+          <button class="fullscreen-btn" onclick="toggleFullscreen()" aria-label="Fullscreen">⛶</button>
+          <span id="duration">0:00</span>
         </div>
       </div>
-      <div class="time-row">
-        <span id="currentTime">0:00</span>
-        <button class="fullscreen-btn" onclick="toggleFullscreen()" aria-label="Fullscreen">⛶</button>
-        <span id="duration">0:00</span>
-      </div>
+    </div>
+
+    <!-- Loading / Error -->
+    <div id="statusOverlay">
+      <div class="spinner" id="spinnerEl"></div>
+      <div id="statusMsg">Fetching video stream…</div>
+      <div id="errorDetails"></div>
+      <button class="action-btn" id="retryBtn" onclick="init()">Retry</button>
+      <button class="action-btn" id="homeBtn" onclick="window.location='/'">← Browse</button>
     </div>
   </div>
 
-  <!-- Loading / Error -->
-  <div id="statusOverlay">
-    <div class="spinner" id="spinnerEl"></div>
-    <div id="statusMsg">Fetching video stream…</div>
-    <div id="errorDetails" style="display:none;"></div>
-    <button class="retry-btn" id="retryBtn" onclick="init()">Retry</button>
-    <button class="home-btn" id="homeBtn" onclick="window.location='/'">← Browse</button>
+  <!-- Server selector + episode title (portrait) -->
+  <div id="bottom-panel">
+    <div id="panel-title">Now Playing</div>
+    <div id="ep-label">Loading…</div>
+    <div id="server-list">
+      <div class="srv-loading"><div class="srv-spinner"></div> Finding servers…</div>
+    </div>
   </div>
 </div>
 
 <script>
-  const video = document.getElementById("video");
-  const overlay = document.getElementById("overlay");
-  const playBtn = document.getElementById("playBtn");
+  const video       = document.getElementById("video");
+  const overlay     = document.getElementById("overlay");
+  const playBtn     = document.getElementById("playBtn");
   const progressFill = document.getElementById("progressFill");
   const currentTimeEl = document.getElementById("currentTime");
-  const durationEl = document.getElementById("duration");
+  const durationEl  = document.getElementById("duration");
   const statusOverlay = document.getElementById("statusOverlay");
-  const statusMsg = document.getElementById("statusMsg");
+  const statusMsg   = document.getElementById("statusMsg");
   const errorDetails = document.getElementById("errorDetails");
-  const retryBtn = document.getElementById("retryBtn");
-  const homeBtn = document.getElementById("homeBtn");
+  const retryBtn    = document.getElementById("retryBtn");
+  const homeBtn     = document.getElementById("homeBtn");
 
   let overlayTimer = null;
-  let episodeUrl = null;
   let hls = null;
+  let allStreams = [];    // [{label, stream_url, embed_host}]
+  let activeIdx = -1;
 
-  // ---- Startup ----
+  // ----------------------------------------------------------------
+  // Init — fetch all streams and set up server buttons
+  // ----------------------------------------------------------------
   function getParam(name) {
     return new URLSearchParams(window.location.search).get(name);
   }
 
   async function init() {
-    episodeUrl = getParam("url");
+    const episodeUrl = getParam("url");
     if (!episodeUrl) {
       showError("No episode URL provided.", "Go back and select an episode.");
       return;
     }
 
-    showLoading("Fetching video stream…");
+    showLoading("Finding video servers…");
+    document.getElementById("server-list").innerHTML =
+      '<div class="srv-loading"><div class="srv-spinner"></div> Finding servers…</div>';
 
     let data;
     try {
@@ -343,68 +401,123 @@
       data = await res.json();
     } catch (e) {
       showError("Network error", e.message);
+      renderServerList([]);
       return;
     }
 
-    if (data.error || !data.stream_url) {
-      showError(
-        "Could not extract video",
-        data.error || "Unknown error. The site structure may have changed."
-      );
+    const title = data.title || "Now Playing";
+    document.getElementById("titleText").textContent = title;
+    document.getElementById("ep-label").textContent = title;
+    document.title = title + " — PlayDesi";
+
+    allStreams = data.streams || [];
+
+    if (!allStreams.length) {
+      showError("No video servers found", data.error || "The site structure may have changed.");
+      renderServerList([]);
       return;
     }
 
-    document.getElementById("titleText").textContent = data.title || "Now Playing";
-    document.title = (data.title || "Now Playing") + " — PlayDesi";
-    loadStream(data.stream_url);
+    renderServerList(allStreams);
+    // Auto-play first server
+    selectServer(0);
   }
 
+  // ----------------------------------------------------------------
+  // Server selection
+  // ----------------------------------------------------------------
+  function renderServerList(streams) {
+    const el = document.getElementById("server-list");
+    if (!streams.length) {
+      el.innerHTML = '<div style="font-size:13px;color:var(--muted);">No servers available</div>';
+      return;
+    }
+    el.innerHTML = streams.map((s, i) =>
+      `<button class="srv-btn" id="srv-${i}" onclick="selectServer(${i})">${esc(s.label)}</button>`
+    ).join("");
+  }
+
+  function selectServer(idx) {
+    if (idx < 0 || idx >= allStreams.length) return;
+    activeIdx = idx;
+
+    // Highlight active button
+    allStreams.forEach((_, i) => {
+      const btn = document.getElementById(`srv-${i}`);
+      if (btn) btn.classList.toggle("active", i === idx);
+    });
+
+    showLoading(`Loading ${allStreams[idx].label}…`);
+    loadStream(allStreams[idx].stream_url);
+  }
+
+  // ----------------------------------------------------------------
+  // Stream loading
+  // ----------------------------------------------------------------
   function loadStream(url) {
     if (hls) { hls.destroy(); hls = null; }
+    video.removeAttribute("src");
+    video.load();
 
     const isHLS = url.includes(".m3u8");
 
-    // iOS Safari natively supports HLS — try native first
+    // iOS Safari has native HLS — use it
     if (video.canPlayType("application/vnd.apple.mpegurl") && isHLS) {
       video.src = url;
       startPlayback();
       return;
     }
 
-    // Use HLS.js for everything else
+    // HLS.js for Chrome/other
     if (isHLS && Hls.isSupported()) {
-      hls = new Hls({ enableWorker: false });
+      hls = new Hls({
+        enableWorker: false,
+        lowLatencyMode: false,
+        startLevel: -1,         // auto bitrate selection
+        abrEwmaFastLive: 3000,
+        abrEwmaSlowLive: 9000,
+      });
       hls.loadSource(url);
       hls.attachMedia(video);
       hls.on(Hls.Events.MANIFEST_PARSED, startPlayback);
       hls.on(Hls.Events.ERROR, (_, d) => {
-        if (d.fatal) showError("Stream error", d.details || "HLS fatal error");
+        if (d.fatal) {
+          showError("Stream error", d.details || "HLS fatal error");
+          markCurrentServerError();
+        }
       });
       return;
     }
 
-    // Direct mp4 or fallback
+    // Direct mp4 / fallback
     video.src = url;
     startPlayback();
   }
 
   function startPlayback() {
     hideStatus();
-    video.play().catch(() => {
-      // Autoplay blocked — show controls so user can tap
-      showOverlay();
-    });
+    video.play().catch(() => { showOverlay(); });
   }
 
-  // ---- Controls ----
-  function togglePlay() {
-    if (video.paused) {
-      video.play();
-      playBtn.textContent = "⏸";
-    } else {
-      video.pause();
-      playBtn.textContent = "▶";
+  function markCurrentServerError() {
+    const btn = document.getElementById(`srv-${activeIdx}`);
+    if (btn) btn.classList.add("error");
+    // Auto-try next server
+    const next = allStreams.findIndex((_, i) => {
+      if (i <= activeIdx) return false;
+      const b = document.getElementById(`srv-${i}`);
+      return b && !b.classList.contains("error");
+    });
+    if (next !== -1) {
+      setTimeout(() => selectServer(next), 1200);
     }
+  }
+
+  // ----------------------------------------------------------------
+  // Player controls
+  // ----------------------------------------------------------------
+  function togglePlay() {
+    if (video.paused) { video.play(); } else { video.pause(); }
     resetOverlayTimer();
   }
 
@@ -414,70 +527,59 @@
   }
 
   function goBack() {
-    if (window.history.length > 1) {
-      window.history.back();
-    } else {
-      window.location.href = "/";
-    }
+    window.history.length > 1 ? window.history.back() : (window.location.href = "/");
   }
 
   function toggleFullscreen() {
     if (document.fullscreenElement) {
       document.exitFullscreen().catch(() => {});
     } else {
-      document.getElementById("player-wrap").requestFullscreen().catch(() => {
-        // iOS: use webkit
-        video.webkitEnterFullscreen && video.webkitEnterFullscreen();
-      });
+      // iOS Safari: use webkit native fullscreen on the video element
+      if (video.webkitEnterFullscreen) {
+        video.webkitEnterFullscreen();
+      } else {
+        document.getElementById("player-wrap").requestFullscreen().catch(() => {});
+      }
     }
   }
 
-  // ---- Overlay auto-hide ----
+  // ---- Overlay tap / auto-hide ----
   function showOverlay() {
     overlay.classList.add("visible");
     resetOverlayTimer();
   }
-
-  function hideOverlay() {
-    overlay.classList.remove("visible");
-  }
-
+  function hideOverlay() { overlay.classList.remove("visible"); }
   function resetOverlayTimer() {
     clearTimeout(overlayTimer);
-    overlayTimer = setTimeout(hideOverlay, 3000);
+    overlayTimer = setTimeout(hideOverlay, 3500);
   }
 
   document.getElementById("player-wrap").addEventListener("click", (e) => {
-    if (e.target.closest("button")) return;
-    if (overlay.classList.contains("visible")) {
-      hideOverlay();
-    } else {
-      showOverlay();
-    }
+    if (e.target.closest("button, .seek-btn, .play-btn, .back-btn, .fullscreen-btn")) return;
+    overlay.classList.contains("visible") ? hideOverlay() : showOverlay();
   });
 
-  // Seek by tapping progress bar
-  document.getElementById("progressWrap").addEventListener("click", (e) => {
-    e.stopPropagation();
+  // ---- Progress bar (touch-aware) ----
+  function scrubFromEvent(e) {
     if (!video.duration) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const pct = (e.clientX - rect.left) / rect.width;
+    const rect = document.getElementById("progressWrap").getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const pct = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
     video.currentTime = pct * video.duration;
     resetOverlayTimer();
-  });
+  }
+  document.getElementById("progressWrap").addEventListener("click", (e) => { e.stopPropagation(); scrubFromEvent(e); });
+  document.getElementById("progressWrap").addEventListener("touchend", (e) => { e.stopPropagation(); scrubFromEvent(e); });
 
-  // ---- Video event listeners ----
-  video.addEventListener("play", () => { playBtn.textContent = "⏸"; });
+  // ---- Video events ----
+  video.addEventListener("play",  () => { playBtn.textContent = "⏸"; });
   video.addEventListener("pause", () => { playBtn.textContent = "▶"; });
   video.addEventListener("timeupdate", () => {
     if (!video.duration) return;
-    const pct = (video.currentTime / video.duration) * 100;
-    progressFill.style.width = pct + "%";
+    progressFill.style.width = (video.currentTime / video.duration * 100) + "%";
     currentTimeEl.textContent = fmt(video.currentTime);
   });
-  video.addEventListener("loadedmetadata", () => {
-    durationEl.textContent = fmt(video.duration);
-  });
+  video.addEventListener("loadedmetadata", () => { durationEl.textContent = fmt(video.duration); });
   video.addEventListener("waiting", () => {
     statusMsg.textContent = "Buffering…";
     document.getElementById("spinnerEl").style.display = "block";
@@ -496,30 +598,27 @@
     retryBtn.style.display = "none";
     homeBtn.style.display = "none";
   }
-
   function showError(msg, details) {
     statusOverlay.style.display = "flex";
     document.getElementById("spinnerEl").style.display = "none";
     statusMsg.textContent = msg;
-    if (details) {
-      errorDetails.textContent = details;
-      errorDetails.style.display = "block";
-    }
+    if (details) { errorDetails.textContent = details; errorDetails.style.display = "block"; }
     retryBtn.style.display = "inline-block";
     homeBtn.style.display = "inline-block";
   }
-
-  function hideStatus() {
-    statusOverlay.style.display = "none";
-  }
+  function hideStatus() { statusOverlay.style.display = "none"; }
 
   function fmt(s) {
+    if (!isFinite(s)) return "0:00";
     const m = Math.floor(s / 60);
-    const sec = Math.floor(s % 60).toString().padStart(2, "0");
-    return `${m}:${sec}`;
+    return `${m}:${Math.floor(s % 60).toString().padStart(2, "0")}`;
   }
 
-  // ---- Init ----
+  function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  // ---- Start ----
   init();
 </script>
 </body>
